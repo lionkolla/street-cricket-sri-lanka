@@ -14,3 +14,10 @@
 #run:disabled,.actions button:disabled{opacity:.4}#run.hot{background:#f2c94c;color:#2b2200;border-color:#f2c94c;animation:pulse .5s infinite alternate}@keyframes pulse{to{transform:scale(1.07)}}
 footer .touch{display:none}@media(pointer:coarse){footer .desk{display:none}footer .touch{display:inline}}
 @media(max-width:600px){.actions{width:100%}.actions button{flex:1;padding:14px 6px}.dock button#action{width:100%}}
+
+/* Less clutter: toggles grouped in the header, footer only on desktops, one control row at a time. */
+[hidden]{display:none!important}
+.toggles{margin-left:auto;display:flex;gap:6px}.toggles .sound{margin-left:0}
+.sound[aria-pressed="true"]{background:#d9eb67;color:#18382e;border-color:#d9eb67}
+@media(max-width:600px){.location{display:none}.toggles{gap:4px}.toggles .sound{padding:6px;font-size:9px}}
+@media(pointer:coarse){footer{display:none}}

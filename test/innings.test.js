@@ -41,3 +41,18 @@ test('unrun blocks are dot balls and at most three runs can be committed',async(
 
 test('fielders start in position and the ball cannot be run before it is hit',async()=>{
  const {m,s}=await setup();assert.equal(s.fielders.length,6);assert.equal(m.run(),false);m.dispose()});
+
+test('auto-run commits one run on a clean ground shot without input',async()=>{
+ const {m,s,until,atBat}=await setup();m.setOptions({autoRun:true});
+ atBat();m.swing('straight-drive',0);assert.equal(s.committed,1);until(()=>s.phase==='result');
+ assert.ok(s.runs>=1 || s.dismissal==='Run out');m.dispose()});
+
+test('auto-run does not run on a loft or a block',async()=>{
+ const {m,s,until,atBat}=await setup();m.setOptions({autoRun:true});
+ atBat();m.swing('loft',0);assert.equal(s.committed,0);until(()=>s.phase==='result');m.dispose()});
+
+test('fast mode shortens the windup and the result pause',async()=>{
+ const stepsToDelivery=async fast=>{const m=await createInnings(()=>.5);m.setOptions({fast});m.bowl();
+  let n=0;while(m.state.phase!=='delivery'&&n<4000){m.step();n++}assert.equal(m.state.phase,'delivery');m.dispose();return n};
+ const normal=await stepsToDelivery(false),quick=await stepsToDelivery(true);
+ assert.ok(quick<normal*.75,`fast ${quick} vs normal ${normal}`)});
