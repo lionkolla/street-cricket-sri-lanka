@@ -21,3 +21,4 @@ footer .touch{display:none}@media(pointer:coarse){footer .desk{display:none}foot
 .sound[aria-pressed="true"]{background:#d9eb67;color:#18382e;border-color:#d9eb67}
 @media(max-width:600px){.location{display:none}.toggles{gap:4px}.toggles .sound{padding:6px;font-size:9px}}
 @media(pointer:coarse){footer{display:none}}
+.stats{font:bold 11px monospace;letter-spacing:.6px;color:#c6d99d;margin-top:6px;border-top:1px solid #47635a;padding-top:6px}

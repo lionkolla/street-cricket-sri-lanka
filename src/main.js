@@ -6,17 +6,22 @@ const el=id=>document.getElementById(id);
 async function start(){
  const match=await createInnings(),s=match.state,view=createScene(el('field')),audio=createAudio();
  let aim=0,last=0,acc=0,signature='',lastBounce=0,selectedShot='straight-drive',prevPhase='',prevWickets=0,prevRuns=0;
+ let slowLeft=0,slowScale=1;
 
  // Player options persist between visits; saving is best-effort.
  const saved=(()=>{try{return JSON.parse(localStorage.getItem('sc-opts')||'{}')}catch{return {}}})();
- const opts={autoRun:!!saved.autoRun,fast:!!saved.fast};
+ const opts={autoRun:!!saved.autoRun,fast:!!saved.fast,slowmo:saved.slowmo!==false};
  function applyOpts(){
   match.setOptions(opts);
-  for(const [id,on,label] of [['autorun',opts.autoRun,'AUTO RUN'],['fast',opts.fast,'FAST']]){const b=el(id);b.textContent=label+' '+(on?'ON':'OFF');b.setAttribute('aria-pressed',String(on))}
+  for(const [id,on,label] of [['autorun',opts.autoRun,'AUTO RUN'],['fast',opts.fast,'FAST'],['slowmo',opts.slowmo,'SLOW-MO']]){const b=el(id);b.textContent=label+' '+(on?'ON':'OFF');b.setAttribute('aria-pressed',String(on))}
+  if(!opts.slowmo)slowLeft=0;
   try{localStorage.setItem('sc-opts',JSON.stringify(opts))}catch{}}
  el('autorun').onclick=()=>{opts.autoRun=!opts.autoRun;applyOpts()};
  el('fast').onclick=()=>{opts.fast=!opts.fast;applyOpts()};
+ el('slowmo').onclick=()=>{opts.slowmo=!opts.slowmo;applyOpts()};
  applyOpts();
+ // Slow motion is visual pacing only: it stretches real time for a moment, never the scoring.
+ function triggerSlow(seconds,scale){if(opts.slowmo){slowLeft=seconds;slowScale=scale}}
 
  const soundButton=el('sound');soundButton.onclick=()=>{audio.unlock();audio.setEnabled(!audio.enabled);soundButton.textContent=audio.enabled?'SOUND ON':'SOUND OFF'};
  window.addEventListener('pointerdown',()=>audio.unlock(),{once:true});window.addEventListener('keydown',()=>audio.unlock(),{once:true});
@@ -37,11 +42,21 @@ async function start(){
  document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();audio.unlock();act[b.dataset.act]()}));
  window.onkeydown=e=>{if(e.repeat)return;if(e.code==='Space'){e.preventDefault();match.swing('block',aim)}if(e.code==='KeyL')match.swing('loft',aim);if(e.code==='KeyR')match.run();if(e.code==='Enter'&&document.activeElement!==el('action'))action()};
 
- function draw(now){acc+=Math.min(.1,(now-last)/1000);last=now;while(acc>=STEP){match.step();acc-=STEP}
-  if(s.bounceCount!==lastBounce){if(s.bounceCount>lastBounce)audio.bounce();lastBounce=s.bounceCount}
+ function draw(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  const scale=slowLeft>0?slowScale:1;slowLeft=Math.max(0,slowLeft-dt);
+  acc+=dt*scale;while(acc>=STEP){match.step();acc-=STEP}
+  if(s.bounceCount!==lastBounce){if(s.bounceCount>lastBounce){audio.bounce();const bp=match.position();view.burst(bp.x,.04,bp.z,'#d8c08f',8,.6)}lastBounce=s.bounceCount}
   if(s.phase!==prevPhase){
-   if(s.phase==='hit')audio.bat(s.cue.includes('Lofted')?'loft':'drive');
-   if(s.phase==='result'){if(s.wickets>prevWickets)audio.wicket();else if(s.runs-prevRuns>=4)audio.cheer(s.runs-prevRuns===6)}
+   if(s.phase==='hit'){
+    audio.bat(s.cue.includes('Lofted')?'loft':'drive');
+    const bp=match.position(),block=s.swingType==='block',clean=!block&&s.shotQuality>.8;
+    view.burst(bp.x,bp.y,bp.z,clean?'#ffd84a':block?'#9aa39f':'#e8e0c8',clean?14:6,1);
+    if(clean)triggerSlow(.7,.35);
+   }
+   if(s.phase==='result'){
+    if(s.wickets>prevWickets){audio.wicket();triggerSlow(1.1,.4)}else if(s.runs-prevRuns>=4)audio.cheer(s.runs-prevRuns===6);
+   }
    prevPhase=s.phase;prevWickets=s.wickets;prevRuns=s.runs}
   view.ball.position.copy(match.position());view.ball.visible=!['over','result','ready'].includes(s.phase);view.render(now/1000,s,s.swingType||selectedShot);
   const key=[s.phase,s.cue,s.grade,s.balls,s.committed,s.fielded].join('|');if(key!==signature){signature=key;
@@ -49,6 +64,9 @@ async function start(){
    const contact=s.shotQuality!=null?' · '+(s.shotQuality>.8?'CLEAN CONTACT':s.shotQuality>.55?'OK CONTACT':'OFF CENTRE'):'';
    el('grade').textContent=s.phase==='hit'&&s.committed?'RUNNING × '+s.committed:s.grade+contact;
    el('score').innerHTML=s.runs+' <em>/</em> '+s.wickets;el('target').textContent=s.target;el('overs').textContent=Math.floor(s.balls/6)+'.'+s.balls%6;
+   // Batter stats: average is runs per dismissal, strike rate is batter runs per 100 legal balls.
+   const sr=s.balls?Math.round(s.batRuns/s.balls*100):0,avg=s.wickets?(s.batRuns/s.wickets).toFixed(1):'—';
+   el('stats').textContent='SR '+sr+' · AVG '+avg+' · 4s '+s.fours+' · 6s '+s.sixes+' · DOTS '+s.dots;
    let count=s.balls%6;if(s.balls&&count===0&&(s.phase==='result'||s.phase==='over'))count=6;
    el('history').innerHTML=Array.from({length:6},(_,i)=>i<count?'<span class="filled">'+s.history[s.balls-count+i]+'</span>':'<span>·</span>').join('');
    // Show only the controls that matter right now.

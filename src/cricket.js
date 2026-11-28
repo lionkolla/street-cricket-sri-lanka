@@ -28,7 +28,7 @@ export async function createInnings(random=Math.random){
    committed:0,fielded:false,running:false,runDir:-1,runnerZ:0,nsZ:-PITCH,delivery:'',dismissal:''});
   for(const f of fielders){f.x=f.hx;f.z=f.hz;f.face=Math.PI;f.moving=false;f.cool=0}
   holder=null;body.setEnabled(false);body.setTranslation({x:.27,y:1.5,z:-16.5},true)}
- function reset(){Object.assign(state,{runs:0,wickets:0,balls:0,history:[],target:25,matchResult:''});ready()}
+ function reset(){Object.assign(state,{runs:0,wickets:0,balls:0,history:[],target:25,matchResult:'',batRuns:0,fours:0,sixes:0,dots:0});ready()}
 
  // Every ball differs in line, length and pace; some are wides.
  function planDelivery(){
@@ -44,7 +44,7 @@ export async function createInnings(random=Math.random){
  function bowl(){if(state.phase!=='ready')return;age=0;swung=false;state.phase='windup';state.cue='';state.bounceCount=0}
 
  function finish(runs,dismissal=''){
-  const out=!!dismissal;state.runs+=runs;state.wickets+=Number(out);state.balls++;state.history.push(out?'W':String(runs));state.dismissal=dismissal;
+  const out=!!dismissal;state.runs+=runs;state.batRuns+=runs;state.wickets+=Number(out);state.balls++;if(!out){if(runs===0)state.dots++;if(runs===4)state.fours++;if(runs===6)state.sixes++}state.history.push(out?'W':String(runs));state.dismissal=dismissal;
   state.cue=dismissal==='Bowled'?'Bowled!':dismissal==='Caught'?'Caught!':dismissal==='Run out'?'Run out!'+(runs?' '+runs+' completed':''):runs===6?'Six! Over the boundary':runs===4?'Four! To the boundary':runs===0?'Dot ball':runs+' run'+(runs===1?'':'s');
   state.phase='result';state.running=false;age=0}
  function finishWide(){state.runs+=1;state.cue='Wide ball! +1 run';state.phase='result';age=0}

@@ -56,3 +56,10 @@ test('fast mode shortens the windup and the result pause',async()=>{
   let n=0;while(m.state.phase!=='delivery'&&n<4000){m.step();n++}assert.equal(m.state.phase,'delivery');m.dispose();return n};
  const normal=await stepsToDelivery(false),quick=await stepsToDelivery(true);
  assert.ok(quick<normal*.75,`fast ${quick} vs normal ${normal}`)});
+
+test('scoreboard counts batter runs, fours, sixes and dots',async()=>{
+ const {m,s,until,atBat}=await setup();
+ atBat();m.swing('loft',0);until(()=>s.phase==='result');
+ assert.equal(s.sixes,1);assert.equal(s.batRuns,6);
+ until(()=>s.phase==='delivery');atBat();m.swing('block',0);until(()=>s.phase==='result');
+ assert.equal(s.dots,1);assert.equal(s.batRuns,6);assert.equal(s.balls,2);m.dispose()});

@@ -50,7 +50,7 @@ export function createScene(canvas){
  const ball=new T.Mesh(new T.SphereGeometry(.105,16,12),new T.MeshStandardMaterial({color:0xe4fa28,emissive:0x687500}));ball.userData.dynamic=true;scene.add(ball);
  camera.position.set(.15,2.65,5.75);camera.lookAt(.15,1.72,-10);
  const animateOcean=createOcean(canvas);
- function render(time,st,shotType='straight-drive'){const swing=st.swing,windup=st.windup;const w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
+ function render(time,st,shotType='straight-drive'){updateFx(time);const swing=st.swing,windup=st.windup;const w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
  animateOcean(time,w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
  const progress=swing>0?1-swing:0,active=swing>0,cover=shotType==='cover-drive',pull=shotType==='pull',cut=shotType==='cut',sweep=shotType==='sweep';
  let swingX=0,swingY=0,lean=0,step=0;
@@ -69,5 +69,13 @@ export function createScene(canvas){
  st.fielders.forEach((f,i)=>{const v=fielderViews[i];v.root.position.set(f.x,0,f.z);v.root.rotation.y=f.moving?f.face:(st.fielded?v.root.rotation.y:Math.PI+Math.max(-.6,Math.min(.6,-f.x*.02)));
   const run=f.moving?Math.sin(time*15+i)*.75:.02*Math.sin(time*2+i);v.legs[0].rotation.x=run;v.legs[1].rotation.x=-run;v.arms.rotation.x=f.moving?-run*.6:.1;v.root.position.y=f.moving?Math.abs(Math.sin(time*15+i))*.05:0});
  renderer.render(scene,camera)}
- return {render,ball}
+ // Short dust and spark puffs for bounces and contact. Pooled, so nothing is allocated per frame.
+ const puffGeo=new T.SphereGeometry(.035,5,4);
+ const puffs=Array.from({length:40},()=>{const m=new T.Mesh(puffGeo,new T.MeshBasicMaterial({color:0xffffff}));m.visible=false;m.userData.dynamic=true;m.userData.life=0;m.userData.vel=new T.Vector3();scene.add(m);return m});
+ let fxClock=0;
+ function burst(x,y,z,color,count=8,power=1){let made=0;for(const m of puffs){if(m.visible)continue;const a=Math.random()*Math.PI*2,up=.6+Math.random()*.8;
+  m.position.set(x,Math.max(.02,y),z);m.material.color.set(color);m.userData.vel.set(Math.cos(a)*.9*power,up*power,Math.sin(a)*.9*power);m.userData.life=.45+Math.random()*.25;m.visible=true;m.scale.setScalar(1);if(++made>=count)break}}
+ function updateFx(time){const dt=Math.min(.05,Math.max(0,time-fxClock));fxClock=time;for(const m of puffs){if(!m.visible)continue;m.userData.life-=dt;if(m.userData.life<=0){m.visible=false;continue}
+  m.userData.vel.y-=6*dt;m.position.addScaledVector(m.userData.vel,dt);if(m.position.y<.02){m.position.y=.02;m.userData.vel.set(0,0,0)}m.scale.setScalar(Math.max(.2,m.userData.life*2.2))}}
+ return {render,ball,burst}
 }

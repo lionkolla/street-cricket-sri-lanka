@@ -28,3 +28,6 @@ Each delivery is planned in cricket.js planDelivery(): random line, pace, length
 
 ## Update: automatic play and less UI
 Bowling is always automatic: the first ball starts on load and each ball follows the result pause. The only button left is Play again after the innings ends. Options (persisted in localStorage key sc-opts, applied with match.setOptions): autoRun commits one run on a clean ground shot (quality above 0.55, never on a loft or block); fast shortens the windup to 0.55 s and the result pause to 0.4 s. Fielders always throw automatically once they have the ball. Controls appear only when relevant: LOFT and BLOCK while a ball is coming, RUN after contact, the timing meter only during a delivery. The footer is shown only on pointer devices.
+
+## Update: contact effects, slow motion and batter stats
+scene.js has a pool of 40 dust and spark puffs (burst, updated in render). main.js bursts dust on each bounce, a gold spark on a clean ground shot and a grey one on a block. Slow motion (opts.slowmo, default on) stretches real time to 0.35x for 0.7 s after a clean hit and 0.4x for 1.1 s after a wicket; it only changes the pace of the simulation loop, never the scoring. Batter stats in cricket.js: batRuns (runs off the bat, excluding wides), fours, sixes, dots. Average is batRuns per dismissal; strike rate is batRuns per 100 legal balls.
