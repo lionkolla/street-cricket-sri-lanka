@@ -75,3 +75,18 @@ test('pace choice changes the delivery and spin bends the ball after the bounce'
 test('a dismissal or six sets the umpire signal and holds the result longer for the replay',async()=>{
  const {m,s,until,atBat}=await setup();
  atBat();m.swing('loft',0);until(()=>s.phase==='result');assert.equal(s.signal,'six');assert.equal(s.big,true);m.dispose()});
+
+test('the ball pitches once and does not bounce again before the stumps',async()=>{
+ const m=await createInnings(()=>.5);m.bowl();const s=m.state;
+ let n=0,landings=0,prev=null;
+ while(s.phase!=='delivery'&&n<4000){m.step();n++}
+ while(s.phase==='delivery'&&n<8000){m.step();n++;const y=m.position().y;if(prev!==null&&prev>.12&&y<=.12)landings++;prev=y}
+ assert.equal(landings,1);m.dispose()});
+
+test('a yorker can be bowled and pitches just in front of the batter',async()=>{
+ const seqRandom=(...v)=>{let i=0;return()=>v[i++%v.length]};
+ const m=await createInnings(seqRandom(.5,.5,.5,.5,.12,.5));m.bowl();const s=m.state;
+ let n=0;while(s.phase!=='delivery'&&n<4000){m.step();n++}
+ assert.match(s.delivery,/Yorker/);
+ n=0;while(s.bounceZ===null&&n<4000){m.step();n++}
+ assert.ok(Math.abs(s.bounceZ)<2.2,`bounce at ${s.bounceZ}`);m.dispose()});

@@ -21,7 +21,7 @@ export async function createInnings(random=Math.random){
  const windupT=()=>opts.fast?.55:1;
  let age=0,grounded=false,lastVy=0,swung=false,bounced=false,lastDeliveryVy=0,plannedBounce=-8.6;
  let opts={autoRun:false,fast:false,pace:'mixed'};
- let turn=0,runStart=0,holder=null,throwStart=0,throwDur=1,throwFrom=null,throwEndZ=-16;
+ let turn=0,risen=false,runStart=0,holder=null,throwStart=0,throwDur=1,throwFrom=null,throwEndZ=-16;
 
  function ready(){
   Object.assign(state,{phase:'ready',cue:'',grade:'',timing:0,swing:0,swingType:'',windup:0,runup:0,bounceZ:null,shotQuality:null,
@@ -38,7 +38,7 @@ export async function createInnings(random=Math.random){
   const pace=opts.pace==='fast'?{name:'Fast ball',v:12.6+random()}:opts.pace==='spin'?{name:'Spin',v:8.6+random()}:pr<.25?{name:'Slower ball',v:8.8+random()}:pr>.82?{name:'Fast ball',v:12.6+random()}:{name:'',v:10.4+random()*1.2};
   // Spin bends the ball sideways after the bounce; sign and strength are random.
   const turnDir=opts.pace==='spin'?(random()<.5?-1:1)*(.5+random()*.4):0;
-  const l=random(),len=l<.1?{name:'Bouncer',z:-4.6-random()*.4}:l<.28?{name:'Full',z:-7.4+random()*.4}:l>.86?{name:'Short',z:-10.2+random()*.4}:{name:'',z:-9.2+random()*1.2};
+  const l=random(),len=l<.1?{name:'Bouncer',z:-4.6-random()*.4}:l<.18?{name:'Yorker',z:-1.4-random()*.8}:l<.36?{name:'Full',z:-7.4+random()*.4}:l>.86?{name:'Short',z:-10.2+random()*.4}:{name:'',z:-9.2+random()*1.2};
   // Solve the release vertical speed so the first bounce lands exactly on len.z.
   const tb=(len.z+16)/pace.v,vy=(-1.99+.5*G*tb*tb)/tb;
   plannedBounce=len.z;
@@ -68,6 +68,8 @@ export async function createInnings(random=Math.random){
   const pitched=Math.abs(state.bounceZ??plannedBounce);
   const goodLength=(shot==='cover-drive'||shot==='straight-drive')?pitched<=9.2:shot==='pull'||shot==='cut'?pitched>=6:true;
   const goodHeight=shot==='sweep'?p.y<.92:shot==='pull'?p.y>.72&&p.y<1.65:p.y<1.8;
+  const yorker=pitched<4;
+  if(yorker&&!block)quality*=.5;
   if(!loft&&(!goodLength||!goodHeight))quality*=.62;
   else if(loft&&!goodHeight)quality*=.62;
   state.shotQuality=quality;
@@ -119,12 +121,14 @@ export async function createInnings(random=Math.random){
   if(state.phase==='windup'){state.windup=Math.min(1,age/windupT());state.runup=state.windup;
    body.setTranslation({x:.27,y:1.5,z:-16.5-(1-state.runup)*4},true);
    if(age<windupT())return;
-   const d=planDelivery();turn=d.turn;state.windup=0;bounced=false;lastDeliveryVy=d.vy;state.delivery=d.label;
+   const d=planDelivery();turn=d.turn;risen=false;state.windup=0;bounced=false;lastDeliveryVy=d.vy;state.delivery=d.label;
    body.setEnabled(true);body.setTranslation({x:d.x,y:2.08,z:-16},true);body.setLinvel({x:0,y:d.vy,z:d.vz},true);body.setAngvel({x:0,y:0,z:0},true);
    state.phase='delivery';state.cue=d.label;age=0}
   world.step();const p=body.translation(),v=body.linvel();
   if(state.phase==='delivery'){
    if(!bounced&&lastDeliveryVy<0&&v.y>0){bounced=true;state.bounceCount=1;state.bounceZ=p.z}
+   // The ball may bounce only once. After the pitch it may rise and fall, but a second landing is absorbed so it skids to the stumps.
+   if(bounced){if(p.y>.18)risen=true;else if(risen&&p.y<.12){risen=false;body.setLinvel({x:v.x,y:0,z:v.z},true)}}
    lastDeliveryVy=v.y;state.timing=Math.max(0,Math.min(1,(.84-(-p.z/v.z)*.94)));state.release=Math.min(1,age/.25);if(bounced&&turn)body.setLinvel({x:v.x+turn*STEP,y:v.y,z:v.z},true);
    if(p.z>=.59){if(Math.abs(p.x)>.95)finishWide();else finish(0,Math.abs(p.x)<.26&&p.y<.89?'Bowled':'')}}
   else if(state.phase==='hit'){

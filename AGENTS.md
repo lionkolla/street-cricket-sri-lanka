@@ -34,3 +34,6 @@ scene.js has a pool of 40 dust and spark puffs (burst, updated in render). main.
 
 ## Update: replays, fielder poses, pace and spin
 scene.js adds fielder builds and poses (run, crouch, dive, throw), a bowler follow-through, and an umpire who raises both arms on a wicket or six (state.signal). setReplay swaps to a side camera on a plain background; main.js replays the recorded ball path for six and wicket results. cricket.js holds the result pause 1.8 s longer when state.big is set, so the replay fits. Pace options: mixed (default), fast (12.6 m/s and up) and spin (a sideways turn after the bounce, state.turn). The two nearest fielders chase the landing point; the others shift toward the same side to cover gaps.
+
+## Update: single pitch and yorkers
+A delivery may bounce only once before the stumps. After the first landing the ball can rise, but a second landing is absorbed in cricket.js (state.risen, the vertical velocity is zeroed) so the ball skids to the stumps. Yorker length pitches 1.4 to 2.2 m from the batter. A shot played at a ball pitching closer than 4 m loses half its quality, except a block, so a yorker must be blocked or its drive is mistimed. Tests check one landing per delivery and that a yorker's bounce is close to the batter.
