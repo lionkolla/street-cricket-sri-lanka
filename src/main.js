@@ -64,7 +64,7 @@ async function start(){
    }
    if(s.phase==='result'){
     if(s.wickets>prevWickets){audio.wicket();triggerSlow(1.1,.4)}
-    else if(s.runs-prevRuns>=4){audio.cheer(s.runs-prevRuns===6);view.cheer(2.4)}
+    else if(s.runs-prevRuns>=4)audio.cheer(s.runs-prevRuns===6);
     // Replay a six or a wicket from a side camera, using the recorded ball path.
     if(s.big&&path.length){replayPath=path.slice();replayT=0;if(!view.setReplay(true))replayPath=null}
    }
