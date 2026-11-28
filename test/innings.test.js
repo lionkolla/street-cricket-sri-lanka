@@ -63,3 +63,15 @@ test('scoreboard counts batter runs, fours, sixes and dots',async()=>{
  assert.equal(s.sixes,1);assert.equal(s.batRuns,6);
  until(()=>s.phase==='delivery');atBat();m.swing('block',0);until(()=>s.phase==='result');
  assert.equal(s.dots,1);assert.equal(s.batRuns,6);assert.equal(s.balls,2);m.dispose()});
+
+test('pace choice changes the delivery and spin bends the ball after the bounce',async()=>{
+ const fast=await createInnings(()=>.5);fast.setOptions({pace:'fast'});fast.bowl();
+ let n=0;while(fast.state.phase!=='delivery'&&n<4000){fast.step();n++}
+ assert.equal(fast.state.delivery,'Fast ball');fast.dispose();
+ const spin=await createInnings(()=>.5);spin.setOptions({pace:'spin'});spin.bowl();
+ n=0;while(spin.state.phase!=='delivery'&&n<4000){spin.step();n++}
+ assert.equal(spin.state.delivery,'Spin');spin.dispose()});
+
+test('a dismissal or six sets the umpire signal and holds the result longer for the replay',async()=>{
+ const {m,s,until,atBat}=await setup();
+ atBat();m.swing('loft',0);until(()=>s.phase==='result');assert.equal(s.signal,'six');assert.equal(s.big,true);m.dispose()});

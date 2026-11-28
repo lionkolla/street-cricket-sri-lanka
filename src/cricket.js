@@ -16,37 +16,40 @@ export async function createInnings(random=Math.random){
  world.createCollider(RAPIER.ColliderDesc.cuboid(60,.1,100).setTranslation(0,-.1,-20).setRestitution(.7));
  const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true));
  world.createCollider(RAPIER.ColliderDesc.ball(.09).setRestitution(.72).setFriction(.38),body);
- const fielders=HOMES.map(([role,x,z])=>({role,x,z,hx:x,hz:z,face:Math.PI,moving:false,cool:0}));
+ const fielders=HOMES.map(([role,x,z])=>({role,x,z,hx:x,hz:z,face:Math.PI,moving:false,cool:0,pose:'idle',diveT:0}));
  const state={fielders};
  const windupT=()=>opts.fast?.55:1;
  let age=0,grounded=false,lastVy=0,swung=false,bounced=false,lastDeliveryVy=0,plannedBounce=-8.6;
- let opts={autoRun:false,fast:false};
- let runStart=0,holder=null,throwStart=0,throwDur=1,throwFrom=null,throwEndZ=-16;
+ let opts={autoRun:false,fast:false,pace:'mixed'};
+ let turn=0,runStart=0,holder=null,throwStart=0,throwDur=1,throwFrom=null,throwEndZ=-16;
 
  function ready(){
   Object.assign(state,{phase:'ready',cue:'',grade:'',timing:0,swing:0,swingType:'',windup:0,runup:0,bounceZ:null,shotQuality:null,
-   committed:0,fielded:false,running:false,runDir:-1,runnerZ:0,nsZ:-PITCH,delivery:'',dismissal:''});
-  for(const f of fielders){f.x=f.hx;f.z=f.hz;f.face=Math.PI;f.moving=false;f.cool=0}
+   committed:0,fielded:false,running:false,runDir:-1,runnerZ:0,nsZ:-PITCH,delivery:'',dismissal:'',signal:'',big:false,release:0});
+  for(const f of fielders){f.x=f.hx;f.z=f.hz;f.face=Math.PI;f.moving=false;f.cool=0;f.pose='idle';f.diveT=0}
   holder=null;body.setEnabled(false);body.setTranslation({x:.27,y:1.5,z:-16.5},true)}
  function reset(){Object.assign(state,{runs:0,wickets:0,balls:0,history:[],target:25,matchResult:'',batRuns:0,fours:0,sixes:0,dots:0});ready()}
 
- // Every ball differs in line, length and pace; some are wides.
+ // Every ball differs in line, length and pace; some are wides. The player's pace choice changes the pace range.
  function planDelivery(){
   const wide=random()<.08;
   const x=wide?(random()<.5?-1:1)*(1.05+random()*.45):(random()-.5)*.76;
-  const p=random(),pace=p<.25?{name:'Slower ball',v:8.8+random()}:p>.82?{name:'Fast ball',v:12.6+random()}:{name:'',v:10.4+random()*1.2};
+  const pr=random();
+  const pace=opts.pace==='fast'?{name:'Fast ball',v:12.6+random()}:opts.pace==='spin'?{name:'Spin',v:8.6+random()}:pr<.25?{name:'Slower ball',v:8.8+random()}:pr>.82?{name:'Fast ball',v:12.6+random()}:{name:'',v:10.4+random()*1.2};
+  // Spin bends the ball sideways after the bounce; sign and strength are random.
+  const turnDir=opts.pace==='spin'?(random()<.5?-1:1)*(.5+random()*.4):0;
   const l=random(),len=l<.1?{name:'Bouncer',z:-4.6-random()*.4}:l<.28?{name:'Full',z:-7.4+random()*.4}:l>.86?{name:'Short',z:-10.2+random()*.4}:{name:'',z:-9.2+random()*1.2};
   // Solve the release vertical speed so the first bounce lands exactly on len.z.
   const tb=(len.z+16)/pace.v,vy=(-1.99+.5*G*tb*tb)/tb;
   plannedBounce=len.z;
-  return {x,vz:pace.v,vy,label:wide?'Wide ball':[pace.name,len.name].filter(Boolean).join(' · ')||''}}
+  return {x,vz:pace.v,vy,turn:turnDir,label:wide?'Wide ball':[pace.name,len.name].filter(Boolean).join(' · ')||''}}
 
  function bowl(){if(state.phase!=='ready')return;age=0;swung=false;state.phase='windup';state.cue='';state.bounceCount=0}
 
  function finish(runs,dismissal=''){
   const out=!!dismissal;state.runs+=runs;state.batRuns+=runs;state.wickets+=Number(out);state.balls++;if(!out){if(runs===0)state.dots++;if(runs===4)state.fours++;if(runs===6)state.sixes++}state.history.push(out?'W':String(runs));state.dismissal=dismissal;
   state.cue=dismissal==='Bowled'?'Bowled!':dismissal==='Caught'?'Caught!':dismissal==='Run out'?'Run out!'+(runs?' '+runs+' completed':''):runs===6?'Six! Over the boundary':runs===4?'Four! To the boundary':runs===0?'Dot ball':runs+' run'+(runs===1?'':'s');
-  state.phase='result';state.running=false;age=0}
+  state.phase='result';state.running=false;age=0;state.signal=out?'out':runs===6?'six':'';state.big=out||runs===6;for(const f of fielders)f.pose='idle'}
  function finishWide(){state.runs+=1;state.cue='Wide ball! +1 run';state.phase='result';age=0}
 
  function swing(type='drive',aim=0){if(state.phase!=='delivery'||swung)return;swung=true;state.swing=1;state.swingType=type;const p=body.translation(),remaining=-p.z/body.linvel().z;
@@ -92,12 +95,14 @@ export async function createInnings(random=Math.random){
   const tx=p.x+v.x*t,tz=p.z+v.z*t,r=Math.hypot(tx,tz),k=r>BOUNDARY-1?(BOUNDARY-1)/r:1;
   const target={x:tx*k,z:tz*k};
   const order=[...fielders].sort((a,b)=>Math.hypot(a.x-target.x,a.z-target.z)-Math.hypot(b.x-target.x,b.z-target.z));
-  order.forEach((f,i)=>{f.moving=false;if(f.cool>0)f.cool-=STEP;if(i>1)return;
-   const dx=target.x-f.x,dz=target.z-f.z,d=Math.hypot(dx,dz);if(d<.15)return;
-   const s=Math.min(d,6.3*STEP);f.x+=dx/d*s;f.z+=dz/d*s;f.face=Math.atan2(-dx,-dz);f.moving=true})}
+  order.forEach((f,i)=>{f.moving=false;if(f.cool>0)f.cool-=STEP;
+   // The two nearest fielders go for the ball; the others shift toward the ball's side to cover gaps.
+   const chase=i<=1,gx=chase?target.x:f.hx+(target.x-f.hx)*.35,gz=chase?target.z:f.hz+(target.z-f.hz)*.35,sp=(chase?6.3:3.2)*STEP;
+   const dx=gx-f.x,dz=gz-f.z,d=Math.hypot(dx,dz);if(d<.15)return;
+   const s=Math.min(d,sp);f.x+=dx/d*s;f.z+=dz/d*s;f.face=Math.atan2(-dx,-dz);f.moving=true})}
 
  function pickup(f){
-  state.fielded=true;holder=f;f.moving=false;body.setLinvel({x:0,y:0,z:0},true);body.setEnabled(false);
+  state.fielded=true;holder=f;f.moving=false;for(const o of fielders)o.pose='idle';f.pose='throw';body.setLinvel({x:0,y:0,z:0},true);body.setEnabled(false);
   // The throw goes to the end of the first run that is still unfinished.
   let j=state.committed+1;for(let i=1;i<=state.committed;i++)if(runStart+i*RUN_T>age){j=i;break}
   throwEndZ=j%2?-16:0;throwFrom={x:f.x,z:f.z};throwStart=age+.3;throwDur=Math.max(.3,Math.hypot(f.x,f.z-throwEndZ)/16);
@@ -110,17 +115,17 @@ export async function createInnings(random=Math.random){
 
  function step(){state.swing=Math.max(0,state.swing-STEP*2.9);if(state.phase==='ready'||state.phase==='over')return;
   age+=STEP;
-  if(state.phase==='result'){if(age>(opts.fast?.4:1.15)){if(state.runs>=state.target){state.phase='over';state.matchResult='WIN';state.cue='You chased the target!'}else if(state.balls>=30||state.wickets>=3){state.phase='over';state.matchResult='LOSS';state.cue='Target missed — innings over'}else{ready();bowl()}}return}
+  if(state.phase==='result'){if(age>(opts.fast?.4:1.15)+(state.big?1.8:0)){if(state.runs>=state.target){state.phase='over';state.matchResult='WIN';state.cue='You chased the target!'}else if(state.balls>=30||state.wickets>=3){state.phase='over';state.matchResult='LOSS';state.cue='Target missed — innings over'}else{ready();bowl()}}return}
   if(state.phase==='windup'){state.windup=Math.min(1,age/windupT());state.runup=state.windup;
    body.setTranslation({x:.27,y:1.5,z:-16.5-(1-state.runup)*4},true);
    if(age<windupT())return;
-   const d=planDelivery();state.windup=0;bounced=false;lastDeliveryVy=d.vy;state.delivery=d.label;
+   const d=planDelivery();turn=d.turn;state.windup=0;bounced=false;lastDeliveryVy=d.vy;state.delivery=d.label;
    body.setEnabled(true);body.setTranslation({x:d.x,y:2.08,z:-16},true);body.setLinvel({x:0,y:d.vy,z:d.vz},true);body.setAngvel({x:0,y:0,z:0},true);
    state.phase='delivery';state.cue=d.label;age=0}
   world.step();const p=body.translation(),v=body.linvel();
   if(state.phase==='delivery'){
    if(!bounced&&lastDeliveryVy<0&&v.y>0){bounced=true;state.bounceCount=1;state.bounceZ=p.z}
-   lastDeliveryVy=v.y;state.timing=Math.max(0,Math.min(1,(.84-(-p.z/v.z)*.94)));
+   lastDeliveryVy=v.y;state.timing=Math.max(0,Math.min(1,(.84-(-p.z/v.z)*.94)));state.release=Math.min(1,age/.25);if(bounced&&turn)body.setLinvel({x:v.x+turn*STEP,y:v.y,z:v.z},true);
    if(p.z>=.59){if(Math.abs(p.x)>.95)finishWide();else finish(0,Math.abs(p.x)<.26&&p.y<.89?'Bowled':'')}}
   else if(state.phase==='hit'){
    if(v.y>0&&lastVy<0)grounded=true;lastVy=v.y;
@@ -129,8 +134,10 @@ export async function createInnings(random=Math.random){
     const distance=Math.hypot(p.x,p.z);
     if(distance>=BOUNDARY){finish(grounded?4:6);return}
     moveFielders(p,v);
+    for(const f of fielders){f.diveT=Math.max(0,f.diveT-STEP);f.pose=f.diveT>0?'dive':f.moving?'run':(p.y<.5&&Math.hypot(f.x-p.x,f.z-p.z)<2.2)?'crouch':'idle'}
     if(!grounded&&age>.2&&p.y>.25&&p.y<2.3)for(const f of fielders){
      if(f.cool>0||Math.hypot(f.x-p.x,f.z-p.z)>.95)continue;
+     if(p.y>1.1&&f.moving)f.diveT=.45;
      if(random()<.8){body.setEnabled(false);body.setTranslation({x:f.x,y:1.6,z:f.z},true);state.fielded=true;finish(0,'Caught');return}
      f.cool=1.5;state.cue='Dropped catch!'}
     if(p.y<.95)for(const f of fielders){if(Math.hypot(f.x-p.x,f.z-p.z)<.75&&(grounded||p.y<.35)){pickup(f);break}}
